@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>SUPER CLICKER</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:radial-gradient(circle at top,#263d75,#10152d 65%);color:#fff;min-height:100vh}
+.wrap{max-width:520px;margin:auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center}.logo{font-size:23px;font-weight:900;letter-spacing:1px;color:#ffe36e}.pill{background:#ffffff18;border:1px solid #ffffff25;border-radius:20px;padding:8px 12px;font-size:12px}
+.panel{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:16px;margin-top:15px;box-shadow:0 12px 30px #0003}
+h2{font-size:17px;margin:0 0 12px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#080d22a8;border-radius:14px;padding:13px;text-align:center}.num{font-size:24px;font-weight:900;color:#ffe36e}.small{font-size:12px;color:#c7d0ef;margin-top:4px}
+#coin{width:205px;height:205px;border-radius:50%;border:8px solid #ffef9c;background:radial-gradient(circle at 35% 28%,#fff5b4,#ffc52e 50%,#d87a0a);color:#8c4500;font-size:72px;font-weight:900;box-shadow:0 12px 0 #99500b,0 18px 35px #0007;display:block;margin:22px auto 30px;touch-action:manipulation}
+#coin:active{transform:translateY(8px);box-shadow:0 4px 0 #99500b,0 8px 20px #0007}
+button{border:0;border-radius:13px;padding:13px 15px;font-weight:800;color:#152044;background:#ffe16a;font-size:14px}
+button:disabled{opacity:.45}.upgrade{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0a1028a8;border-radius:14px;padding:12px;margin-top:9px}.upgrade b{display:block}.upgrade small{color:#bdc8eb}.upgrade button{white-space:nowrap;padding:11px}
+input{width:100%;border:1px solid #ffffff35;background:#080d22;color:#fff;padding:14px;border-radius:12px;font-size:16px;margin:6px 0 10px}.row{display:flex;gap:8px}.row button{flex:1}.muted{color:#bdc8eb;font-size:12px;line-height:1.45}#status{font-size:12px;color:#a8f0bf;margin-top:8px;min-height:16px}.hidden{display:none}
+</style></head><body><main class="wrap">
+<div class="top"><div class="logo">SUPER CLICKER</div><div class="pill" id="online">● не подключён</div></div>
+<section class="panel" id="login"><h2>Войти в игру</h2><input id="nick" maxlength="18" placeholder="Твой ник"><div class="row"><button onclick="register()">Создать профиль</button><button onclick="loadProfile()">Войти по ID</button></div><input id="pid" placeholder="ID игрока (если уже есть)"><div class="muted">Новый игрок получает свой ID. Сохрани его, чтобы войти с другого устройства.</div><div id="status"></div></section>
+<section id="game" class="hidden">
+<div class="panel"><div class="stats"><div class="stat"><div class="num" id="coins">0</div><div class="small">🪙 МОНЕТЫ</div></div><div class="stat"><div class="num" id="gems">0</div><div class="small">💎 КРИСТАЛЛЫ</div></div></div>
+<button id="coin" onclick="tap()">+</button><div class="muted" style="text-align:center">Нажимай на монету, чтобы зарабатывать!</div></div>
+<div class="panel"><h2>⚡ Улучшения</h2><div class="upgrade"><div><b>Сильный клик</b><small>+1 монета за нажатие · уровень <span id="level">1</span></small></div><button id="buy" onclick="upgrade()">Купить · <span id="cost">25</span></button></div></div>
+<div class="panel"><h2>👤 Профиль</h2><div id="profile" class="muted"></div><button style="margin-top:12px" onclick="refreshProfile()">Обновить с сервером</button> <button style="margin-top:12px" onclick="logout()">Выйти</button><div id="sync" class="muted" style="margin-top:9px">Прогресс кликов сохраняется на этом устройстве.</div></div>
+</section>
+</main>
+<script>
+const API='https://s6gd90u7zu.apps.bot-hosting.cloud';
+let player=null,baseCoins=0,gems=0,earned=0,level=1;
+const $=id=>document.getElementById(id);
+function say(t){$('status').textContent=t}
+function render(){const total=baseCoins+earned;$('coins').textContent=Math.floor(total).toLocaleString('ru-RU');$('gems').textContent=Number(gems||0).toLocaleString('ru-RU');$('level').textContent=level;$('cost').textContent=cost();$('buy').disabled=total<cost();$('profile').textContent='Ник: '+player.nickname+' · ID: '+player.id;$('online').textContent='● подключён';}
+function cost(){return Math.floor(25*Math.pow(1.7,level-1))}
+function persist(){if(player)localStorage.setItem('sc_player_'+player.id,JSON.stringify({earned,level}));render()}
+async function api(path,data){const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||j.success===false)throw Error(j.message||'Ошибка сервера');return j}
+async function register(){const nickname=$('nick').value.trim();if(!nickname)return say('Введи ник.');try{const j=await api('/api/register',{nickname});accept(j.player||j);$('pid').value=player.id;say('Профиль создан! Сохрани ID: '+player.id)}catch(e){say('Не удалось создать профиль: '+e.message)}}
+async function loadProfile(){const id=$('pid').value.trim();if(!id)return say('Введи ID игрока.');try{const j=await api('/api/load',{playerId:id,id});accept(j.player||j);say('Профиль загружен.')}catch(e){say('Не удалось войти: '+e.message)}}
+function accept(p){player={id:p.id||p.playerId,nickname:p.nickname||'Игрок'};baseCoins=Number(p.coins||0);gems=Number(p.gems||0);const saved=JSON.parse(localStorage.getItem('sc_player_'+player.id)||'{}');earned=Number(saved.earned||0);level=Number(saved.level||1);$('login').classList.add('hidden');$('game').classList.remove('hidden');persist()}
+function tap(){if(!player)return;earned+=level;persist()}
+function upgrade(){if(baseCoins+earned<cost())return;earned-=cost();level++;persist()}
+async function refreshProfile(){if(!player)return;try{const j=await api('/api/load',{playerId:player.id,id:player.id});const p=j.player||j;baseCoins=Number(p.coins||0);gems=Number(p.gems||0);persist();$('sync').textContent='Данные аккаунта обновлены с сервера. Игровые клики хранятся на этом устройстве.'}catch(e){$('sync').textContent='Ошибка синхронизации: '+e.message}}
+function logout(){if(player)localStorage.setItem('sc_last_id',player.id);player=null;$('game').classList.add('hidden');$('login').classList.remove('hidden');$('online').textContent='● не подключён'}
+(async()=>{try{const r=await fetch(API+'/api/health');if(r.ok)$('online').textContent='● сервер онлайн'}catch(e){$('online').textContent='● сервер недоступен'}const id=localStorage.getItem('sc_last_id');if(id)$('pid').value=id})();
+</script></body></html>
